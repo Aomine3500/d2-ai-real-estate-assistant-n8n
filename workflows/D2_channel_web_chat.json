@@ -1,0 +1,188 @@
+{
+  "name": "D2 – Channel: Web chat",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hi! I'm the Orange Grove Realty assistant. Are you looking to rent or buy in Austin?",
+        "options": {
+          "subtitle": "Ask about our properties or book a viewing",
+          "title": "Orange Grove Realty",
+          "responseMode": "lastNode"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -432,
+        -64
+      ],
+      "id": "80e9b95e-59ff-445b-8fd8-e50ce82fbc30",
+      "name": "Web chat trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "68b948bb-d965-4c15-a68c-fdb088c80657",
+              "name": "=message",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "2c42312a-46b8-4c3a-8b4f-87f329bf7889",
+              "name": "=sessionId",
+              "value": "=web-{{ $json.sessionId }}",
+              "type": "string"
+            },
+            {
+              "id": "a3d4495e-ea4c-4623-b99f-b69e21b44645",
+              "name": "channel",
+              "value": "web",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -208,
+        -64
+      ],
+      "id": "c8cfb11c-b1c1-44c8-8664-d33019f9c31c",
+      "name": "Map to agent input"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_WORKFLOWID",
+          "mode": "list",
+          "cachedResultName": "D2 – Agent (Orange Grove)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message": "={{ $json.message.slice(0, 1000) }}",
+            "channel": "web",
+            "sessionId": "={{ $json.sessionId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        16,
+        -64
+      ],
+      "id": "dd885c43-ffba-48a9-93ab-156b4f75ed58",
+      "name": "Run D2 agent",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "45406e07-d270-4ea7-9813-085fa6676ebd",
+              "name": "output",
+              "value": "Sorry, I'm having a small technical issue right now. Please try again in a minute, or leave your name and phone number and an agent will call you back.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        32
+      ],
+      "id": "111a337b-71a8-49f4-b10e-76dd8769ee98",
+      "name": "Reply: fallback"
+    }
+  ],
+  "connections": {
+    "Web chat trigger": {
+      "main": [
+        [
+          {
+            "node": "Map to agent input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map to agent input": {
+      "main": [
+        [
+          {
+            "node": "Run D2 agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run D2 agent": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Reply: fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}

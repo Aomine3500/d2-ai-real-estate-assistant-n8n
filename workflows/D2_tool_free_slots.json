@@ -1,0 +1,101 @@
+{
+  "name": "D2 – Tool: Free slots",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "date"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -304,
+        -64
+      ],
+      "id": "14149342-e772-4a9e-a3cb-63a2cf28e01b",
+      "name": "Start (called by agent)"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR",
+          "mode": "list",
+          "cachedResultName": "Property Viewings"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $now.toISO() }}",
+        "timeMax": "={{ $now.plus({ days: 31 }).toISO() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        -80,
+        -64
+      ],
+      "id": "e38ac67f-d99a-4283-84ad-7149d3ddc695",
+      "name": "Get booked viewings",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Free 45-min viewing slots (Austin time)\n// - no date            -> next available slots (max 2 per day, 6 in total, next 7 days)\n// - date (YYYY-MM-DD)  -> every free slot on that day (+ next available if none)\nconst TZ = 'America/Chicago';\nconst DURATION = 45;      // minutes per viewing\nconst STEP = 60;          // one slot per hour\nconst DAYS = 7;           // window for \"next available\"\nconst MAX_AHEAD = 30;     // furthest day a client can ask for\nconst MAX_PER_DAY = 2;\nconst MAX_TOTAL = 6;\n// Luxon weekday: 1 = Monday ... 6 = Saturday (Sunday closed)\nconst HOURS = { 1: [9, 18], 2: [9, 18], 3: [9, 18], 4: [9, 18], 5: [9, 18], 6: [9, 13] };\n\nconst busy = $input.all()\n  .map(i => i.json)\n  .filter(e => e.start && e.end)\n  .map(e => ({\n    start: DateTime.fromISO(e.start.dateTime || e.start.date, { zone: TZ }),\n    end: DateTime.fromISO(e.end.dateTime || e.end.date, { zone: TZ }),\n  }));\n\nconst nowTz = DateTime.now().setZone(TZ);\nconst today = nowTz.startOf('day');\nconst earliest = nowTz.plus({ hours: 2 }); // at least 2 hours' notice\n\nfunction slotsForDay(day, maxPerDay) {\n  const h = HOURS[day.weekday];\n  if (!h) return [];\n  const out = [];\n  const close = day.set({ hour: h[1] });\n  for (let t = day.set({ hour: h[0] }); t.plus({ minutes: DURATION }) <= close; t = t.plus({ minutes: STEP })) {\n    const end = t.plus({ minutes: DURATION });\n    if (t < earliest) continue;\n    if (busy.some(b => t < b.end && end > b.start)) continue;\n    out.push({ start: t.toISO(), end: end.toISO(), label: t.toFormat(\"cccc, LLLL d 'at' h:mm a\") });\n    if (out.length >= maxPerDay) break;\n  }\n  return out;\n}\n\nfunction nextSlots() {\n  const out = [];\n  for (let d = 0; d <= DAYS && out.length < MAX_TOTAL; d++) {\n    out.push(...slotsForDay(today.plus({ days: d }), MAX_PER_DAY).slice(0, MAX_TOTAL - out.length));\n  }\n  return out;\n}\n\nconst raw = String($('Start (called by agent)').first().json.date ?? '').trim();\nconst result = { timezone: TZ, duration_minutes: DURATION };\n\nif (!raw) {\n  result.free_slots = nextSlots();\n} else {\n  const day = DateTime.fromISO(raw.slice(0, 10), { zone: TZ }).startOf('day');\n  result.requested_date = raw;\n  if (!day.isValid) {\n    result.note = 'Invalid date (expected YYYY-MM-DD). Showing the next available slots.';\n    result.free_slots = nextSlots();\n  } else if (day < today) {\n    result.note = 'This date is in the past. Showing the next available slots.';\n    result.free_slots = nextSlots();\n  } else if (day > today.plus({ days: MAX_AHEAD })) {\n    result.note = `Viewings can be booked up to ${MAX_AHEAD} days ahead. Showing the next available slots.`;\n    result.free_slots = nextSlots();\n  } else {\n    result.free_slots = slotsForDay(day, 99);\n    if (!result.free_slots.length) {\n      result.note = HOURS[day.weekday]\n        ? `No free slot left on ${day.toFormat('cccc, LLLL d')}.`\n        : `The office is closed on ${day.toFormat('cccc')}s.`;\n      result.next_available = nextSlots();\n    }\n  }\n}\n\nreturn [{ json: result }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        -64
+      ],
+      "id": "5ece4e93-e48f-4bad-87e0-a5780a3879ca",
+      "name": "Compute free slots"
+    }
+  ],
+  "connections": {
+    "Start (called by agent)": {
+      "main": [
+        [
+          {
+            "node": "Get booked viewings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get booked viewings": {
+      "main": [
+        [
+          {
+            "node": "Compute free slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

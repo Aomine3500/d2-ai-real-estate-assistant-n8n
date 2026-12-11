@@ -1,0 +1,559 @@
+{
+  "name": "D2 – Tool: Book viewing",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "start"
+            },
+            {
+              "name": "end"
+            },
+            {
+              "name": "listing_ref"
+            },
+            {
+              "name": "name"
+            },
+            {
+              "name": "phone"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "channel"
+            },
+            {
+              "name": "last_message"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -832,
+        -112
+      ],
+      "id": "a25d6bc7-8b93-4868-bff1-810f34978f62",
+      "name": "Start (called by agent)"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR",
+          "mode": "list",
+          "cachedResultName": "Property Viewings"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $json.start }}",
+        "timeMax": "={{ $json.end }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        -368,
+        -224
+      ],
+      "id": "e112015b-14dd-443c-97b4-f893c4043065",
+      "name": "Get many events",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0b443f82-a4f6-4819-b45f-3ba1cb76fef2",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -160,
+        -112
+      ],
+      "id": "8a96da96-448e-4288-a233-8ed273231283",
+      "name": "Is slot free?"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR",
+          "mode": "list",
+          "cachedResultName": "Property Viewings"
+        },
+        "start": "={{ $('Start (called by agent)').item.json.start }}",
+        "end": "={{ $('Start (called by agent)').item.json.end }}",
+        "additionalFields": {
+          "description": "=Phone: {{ $('Start (called by agent)').item.json.phone }} | Channel: {{ $('Start (called by agent)').item.json.channel }} | Conversation: {{ $('Start (called by agent)').item.json.conversation_id }}",
+          "summary": "=Viewing {{ $('Start (called by agent)').item.json.listing_ref }} – {{ $('Start (called by agent)').item.json.name }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        64,
+        -208
+      ],
+      "id": "2897d54e-f629-4390-a770-a61ecf8faa28",
+      "name": "Create viewing",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c26c49c2-48d1-4844-9cab-a15ee57fc999",
+              "name": "result",
+              "value": "=Viewing booked: {{ $('Start (called by agent)').item.json.listing_ref }} on {{ $('Start (called by agent)').item.json.start }}. Confirm it to the prospect.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        480,
+        -208
+      ],
+      "id": "baa084ef-ea57-4621-8459-57c36e2ac5cb",
+      "name": "Return: booked"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "76148d11-c2e0-454c-82a1-d6a15f01c743",
+              "name": "result",
+              "value": "={{ ($json.description || '').includes($('Start (called by agent)').item.json.conversation_id) ? 'This viewing is ALREADY booked for this prospect. Do not book again; just confirm it.' : 'This slot was just taken by someone else. Call get_free_slots again and offer new times.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        64,
+        -16
+      ],
+      "id": "9ea59b8a-71da-416c-8fd1-c06afc10ba9d",
+      "name": "Return: slot taken",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e64238d7-4f81-42ae-9c92-29573d73fb9c",
+              "leftValue": "={{ /^\\s*(yes|yeah|yep|sure|ok|okay|please|go ahead|confirm|book it|oui|d'accord|نعم)/i.test($('Start (called by agent)').item.json.last_message) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -608,
+        -112
+      ],
+      "id": "c9187236-a58e-47d4-a282-0b39704d408b",
+      "name": "Client said yes?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bf9a30b1-5617-4056-a481-856dee9a3dd1",
+              "name": "result",
+              "value": "NOT BOOKED. Send a recap (listing, date and time in Austin time, name, phone) and ask \"Shall I book it?\". Call book_viewing again only after the client says yes.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -384,
+        -16
+      ],
+      "id": "8383e5e7-0228-4307-a604-e2657d090617",
+      "name": "Return: needs confirmation"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "D2_Orange_Grove_Realty"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "viewing_booked",
+            "lead_key": "={{ $('Start (called by agent)').item.json.conversation_id }}|{{ String($('Start (called by agent)').item.json.phone).replace(/\\D/g, '') }}",
+            "conversation_id": "={{ $('Start (called by agent)').item.json.conversation_id }}",
+            "channel": "={{ $('Start (called by agent)').item.json.channel }}",
+            "name": "={{ $('Start (called by agent)').item.json.name }}",
+            "phone": "={{ $('Start (called by agent)').item.json.phone }}",
+            "listing_ref": "={{ $('Start (called by agent)').item.json.listing_ref }}",
+            "viewing_at": "={{ $json.start.dateTime }}"
+          },
+          "matchingColumns": [
+            "lead_key"
+          ],
+          "schema": [
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "property_type",
+              "displayName": "property_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "area",
+              "displayName": "area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "budget_usd",
+              "displayName": "budget_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "timeline",
+              "displayName": "timeline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "financing",
+              "displayName": "financing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "listing_ref",
+              "displayName": "listing_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "viewing_at",
+              "displayName": "viewing_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "score",
+              "displayName": "score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "alerted_status",
+              "displayName": "alerted_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "lead_key",
+              "displayName": "lead_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        288,
+        -208
+      ],
+      "id": "14eab335-e343-4436-b220-e83814c739c7",
+      "name": "Update lead: viewing booked",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start (called by agent)": {
+      "main": [
+        [
+          {
+            "node": "Client said yes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events": {
+      "main": [
+        [
+          {
+            "node": "Is slot free?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is slot free?": {
+      "main": [
+        [
+          {
+            "node": "Create viewing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return: slot taken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create viewing": {
+      "main": [
+        [
+          {
+            "node": "Update lead: viewing booked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Client said yes?": {
+      "main": [
+        [
+          {
+            "node": "Get many events",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return: needs confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update lead: viewing booked": {
+      "main": [
+        [
+          {
+            "node": "Return: booked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

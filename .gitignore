@@ -1,0 +1,5 @@
+# Raw (uncleaned) n8n exports and secrets: never in the repository
+*sauvegardes*/
+*.env
+.env
+*_original.json

@@ -1,0 +1,567 @@
+{
+  "name": "D2 – Alert: manager",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -432,
+        -256
+      ],
+      "id": "1ad23666-74f7-461f-8a1f-52ffeff9d904",
+      "name": "Every 2 minutes"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "D2_Orange_Grove_Realty"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Settings"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -176,
+        -256
+      ],
+      "id": "7825b00f-f8b7-4395-aaca-ae51db021955",
+      "name": "Read settings",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nif (rows.length && 'manager_email' in rows[0]) return [{ json: rows[0] }];\nconst s = {};\nfor (const r of rows) {\n  const k = Object.keys(r).filter(x => x !== 'row_number');\n  if (k.length >= 2 && r[k[0]] !== '') s[String(r[k[0]]).trim()] = r[k[1]];\n}\nreturn [{ json: s }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        -256
+      ],
+      "id": "74448697-7cb0-4365-9099-190109d08a1f",
+      "name": "Pick settings"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "D2_Orange_Grove_Realty"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        288,
+        -256
+      ],
+      "id": "16a8c590-23e4-49ea-a453-61a16ade163b",
+      "name": "Read leads",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "78ae28de-5ff4-42e2-9b10-ee9b5fe02b0a",
+              "leftValue": "={{ ['viewing_booked','escalated'].includes($json.status) && $json.alerted_status !== $json.status }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        -496,
+        0
+      ],
+      "id": "b1055aec-a268-49dd-b2c6-9e5c9ddb768c",
+      "name": "Needs alert"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "07830932-ca21-4b53-90e4-553529bc736c",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "94080a53-e6ec-4216-966b-2706ba6586b9",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "bd96a677-17e2-410b-9abd-e15dfedfe089",
+              "name": "subject",
+              "value": "={{ $json.status === 'escalated' ? 'Lead needs a human' : 'New viewing booked' }} – {{ $json.name || 'Unknown prospect' }} ({{ $json.listing_ref || 'no listing' }})",
+              "type": "string"
+            },
+            {
+              "id": "5ec1f736-3139-4bb6-9f99-ef6493e8abbb",
+              "name": "text",
+              "value": "={{ $json.status === 'escalated' ? 'A prospect needs a human follow-up.' : 'A new property viewing was booked by the assistant.' }}\n\nName: {{ $json.name || '—' }}\nPhone / email: {{ $json.phone || '—' }}\nChannel: {{ $json.channel }} ({{ $json.conversation_id }})\nListing: {{ $json.listing_ref || '—' }}\nViewing: {{ $json.viewing_at ? DateTime.fromISO($json.viewing_at, { setZone: true }).toFormat(\"ccc d LLL yyyy, h:mm a\") + ' (Austin time)' : '—' }}\nRequest: {{ $json.intent }} · {{ $json.property_type }} · {{ $json.area }}\nBudget: ${{ $json.budget_usd }} · Timeline: {{ $json.timeline || '—' }} · Financing: {{ $json.financing || '—' }}\nScore: {{ $json.score || '—' }}/5\nSummary: {{ $json.summary }}\n\nLeads sheet: https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?gid=1257573250#gid=1257573250",
+              "type": "string"
+            },
+            {
+              "id": "2580f279-bcda-4370-8b65-4c8443105dc7",
+              "name": "lead_key",
+              "value": "={{ $json.lead_key }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -272,
+        0
+      ],
+      "id": "749bbe9f-5ddf-4832-beb4-b8b418681b81",
+      "name": "Build alert text"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Pick settings').first().json.manager_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "b1e30029-8efb-44bd-b26d-b0016c869f38",
+      "name": "Email manager",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Pick settings').first().json.manager_telegram_chat_id }}",
+        "text": "={{ $('Build alert text').item.json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "cf4495ab-84d0-49eb-ab35-39b3979e84b3",
+      "name": "Telegram manager",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram bot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "D2_Orange_Grove_Realty"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "alerted_status": "={{ $('Build alert text').item.json.status }}",
+            "lead_key": "={{ $('Build alert text').item.json.lead_key }}"
+          },
+          "matchingColumns": [
+            "lead_key"
+          ],
+          "schema": [
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "property_type",
+              "displayName": "property_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "area",
+              "displayName": "area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "budget_usd",
+              "displayName": "budget_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timeline",
+              "displayName": "timeline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "financing",
+              "displayName": "financing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "listing_ref",
+              "displayName": "listing_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "viewing_at",
+              "displayName": "viewing_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "score",
+              "displayName": "score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "alerted_status",
+              "displayName": "alerted_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "lead_key",
+              "displayName": "lead_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        464,
+        0
+      ],
+      "id": "c691708a-0e38-458d-b10b-3c10fa38df28",
+      "name": "Mark alerted",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 2 minutes": {
+      "main": [
+        [
+          {
+            "node": "Read settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read settings": {
+      "main": [
+        [
+          {
+            "node": "Pick settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick settings": {
+      "main": [
+        [
+          {
+            "node": "Read leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read leads": {
+      "main": [
+        [
+          {
+            "node": "Needs alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs alert": {
+      "main": [
+        [
+          {
+            "node": "Build alert text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert text": {
+      "main": [
+        [
+          {
+            "node": "Email manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email manager": {
+      "main": [
+        [
+          {
+            "node": "Telegram manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram manager": {
+      "main": [
+        [
+          {
+            "node": "Mark alerted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}
