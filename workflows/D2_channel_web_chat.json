@@ -4,18 +4,14 @@
     {
       "parameters": {
         "public": true,
-        "initialMessages": "Hi! I'm the Orange Grove Realty assistant. Are you looking to rent or buy in Austin?",
-        "options": {
-          "subtitle": "Ask about our properties or book a viewing",
-          "title": "Orange Grove Realty",
-          "responseMode": "lastNode"
-        }
+        "mode": "webhook",
+        "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.chatTrigger",
       "typeVersion": 1.5,
       "position": [
-        -432,
-        -64
+        -752,
+        -112
       ],
       "id": "80e9b95e-59ff-445b-8fd8-e50ce82fbc30",
       "name": "Web chat trigger"
@@ -49,8 +45,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        -208,
-        -64
+        -32,
+        -128
       ],
       "id": "c8cfb11c-b1c1-44c8-8664-d33019f9c31c",
       "name": "Map to agent input"
@@ -110,8 +106,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
-        16,
-        -64
+        160,
+        -128
       ],
       "id": "dd885c43-ffba-48a9-93ab-156b4f75ed58",
       "name": "Run D2 agent",
@@ -134,11 +130,81 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        272,
-        32
+        416,
+        64
       ],
       "id": "111a337b-71a8-49f4-b10e-76dd8769ee98",
       "name": "Reply: fallback"
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $getWorkflowStaticData('global');\nconst today = new Date().toISOString().slice(0, 10);\nif (s.day !== today) { s.day = today; s.total = 0; s.sessions = {}; }\n\nconst item = $input.first().json;\nconst msg = String(item.chatInput || '');\nconst sid = String(item.sessionId || 'unknown');\nconst LIMITS = { day: 150, session: 20, chars: 500 };\n\nlet reason = '';\nif (msg.length > LIMITS.chars) reason = 'too_long';\nelse if (s.total >= LIMITS.day) reason = 'daily_limit';\nelse if ((s.sessions[sid] || 0) >= LIMITS.session) reason = 'session_limit';\n\nif (!reason) { s.total += 1; s.sessions[sid] = (s.sessions[sid] || 0) + 1; }\nreturn [{ json: { ...item, quota_ok: reason === '', quota_reason: reason } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        -112
+      ],
+      "id": "7d83c1e5-9d3f-435a-bc1a-b770f4eddfd9",
+      "name": "Demo quota"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c84a1873-c490-49b5-9e80-27bbd7efc133",
+              "leftValue": "={{ $json.quota_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -304,
+        -112
+      ],
+      "id": "4e37b1c4-185e-4714-8763-bb20a186681a",
+      "name": "Within demo quota?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "45406e07-d270-4ea7-9813-085fa6676ebd",
+              "name": "output",
+              "value": "={{ $json.quota_reason === 'too_long' ? 'Please keep your message under 500 characters.' : 'Thanks for trying this demo! It has a message limit to keep it free for everyone. To go further, or to get this assistant for your agency, contact Ahmed Znouda at ahmedznouda.com.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -16,
+        64
+      ],
+      "id": "4ad10acb-b11a-4043-8331-ca41cb743902",
+      "name": "Reply: demo limit"
     }
   ],
   "connections": {
@@ -146,7 +212,7 @@
       "main": [
         [
           {
-            "node": "Map to agent input",
+            "node": "Demo quota",
             "type": "main",
             "index": 0
           }
@@ -170,6 +236,35 @@
         [
           {
             "node": "Reply: fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demo quota": {
+      "main": [
+        [
+          {
+            "node": "Within demo quota?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Within demo quota?": {
+      "main": [
+        [
+          {
+            "node": "Map to agent input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: demo limit",
             "type": "main",
             "index": 0
           }
