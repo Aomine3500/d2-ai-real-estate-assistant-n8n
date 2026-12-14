@@ -11,7 +11,7 @@ The agent only touches data through its tools; the alert workflow runs on its ow
 | Workflow | Trigger | Role |
 | --- | --- | --- |
 | D2 – Channel: Telegram | Telegram message | Receives client messages, shows typing, sends the reply or a fallback |
-| D2 – Channel: Web chat | Hosted chat message | Same for the website chat |
+| D2 – Channel: Web chat | Message from the website chat widget | Same for the website chat |
 | D2 – Agent (Orange Grove) | Called by a channel | Guardrail, AI agent, memory and tools |
 | D2 – Tool: Free slots | Called by the agent | Computes free 45-minute slots from the calendar |
 | D2 – Tool: Book viewing | Called by the agent | Checks the slot is free, then creates the calendar event |
@@ -27,7 +27,10 @@ Every node has an explicit name; use these names when reading executions or aski
 
 | Node | Type | Role |
 | --- | --- | --- |
-| Web chat trigger | Chat Trigger (public, hosted chat) | Receives the visitor's message; the session ID is prefixed `web-` |
+| Web chat trigger | Chat Trigger (public, Embedded Chat mode; Allowed Origins: https://ahmedznouda.com) | Receives the visitor's message; the session ID is prefixed `web-` |
+| Demo quota | Code | Counts messages in the workflow's static data: 20 per visitor session, 150 per day for all visitors, 500 characters per message; counters reset each day (UTC) and only run on the published workflow |
+| Within demo quota? | If | True → Map to agent input; False → Reply: demo limit |
+| Reply: demo limit | Edit Fields | Fixed reply without any AI call (no cost): "keep your message under 500 characters" or "this demo has a message limit, contact Ahmed Znouda at ahmedznouda.com" |
 | Map to agent input | Edit Fields | Builds `message`, `sessionId`, `channel = web` |
 | Run D2 agent | Execute Workflow | Calls the agent; On Error = continue (error output) |
 | Reply: fallback | Edit Fields | Error branch: returns a polite "technical issue" message in the `output` field |
@@ -59,7 +62,7 @@ Every node has an explicit name; use these names when reading executions or aski
 | Orange Grove Agent | AI Agent | System prompt + tools; returns `output` |
 | OpenRouter Chat Model | OpenRouter Chat Model | `openai/gpt-4o-mini` (main model) |
 | Groq Fallback | Groq Chat Model | Fallback model if the main model fails |
-| Conversation memory | Memory | Keeps the conversation per `sessionId` |
+| Conversation memory | Memory | Keeps the last 6 exchanges per conversation; session key = `sessionId` from Start (from channel), so each website visitor and each Telegram chat has its own memory |
 | search\_faq | Google Sheets tool (read) | Reads the FAQ tab |
 | search\_listings | Google Sheets tool (read) | Reads the Listings tab |
 | get\_free\_slots | Workflow tool | Calls **D2 – Tool: Free slots**; optional input `date` (YYYY-MM-DD) filled by the model |
@@ -146,7 +149,7 @@ Expression in `save_lead`:
 
 ## B4. Models, prompt rules and security
 
-Security rests on four layers: an input guardrail, a narrow set of tools, prompt rules, and a human for every irreversible change.
+Security rests on four layers: an input guardrail, a narrow set of tools, prompt rules, and a human for every irreversible change. The public web chat adds usage limits that cap what it can cost.
 
 **Models**
 
@@ -175,6 +178,19 @@ Security rests on four layers: an input guardrail, a narrow set of tools, prompt
 - Reply in the client's language; keep refs, prices, dates and times unchanged.
 - Language rule placed at the very top and the very end of the system prompt, quoting the client's latest message, so English tool results no longer switch the reply to English (11 December 2026).
 
+System prompt v2 (11 December 2026): the prompt is organised in 6 numbered sections (language, goal, conversation flow, save\_lead rules, hand-over to a person, hard rules). The client's latest message is quoted between triple quotes, English is the default when a message has no clear language, and the booking confirmation is written in the client's language.
+
+### Public demo protection (web chat)
+
+The chat URL is visible in any browser, so cost is capped at four levels:
+
+- **Allowed origin:** the Chat Trigger runs in Embedded Chat mode and accepts browser requests only from https://ahmedznouda.com (CORS); n8n's hosted chat page is not used.
+- **Demo quota:** 20 messages per visitor session, 150 per day for all visitors, 500 characters per message. Over the limit, a fixed reply is sent and no AI model is called.
+- **Cloudflare rate limiting** (rule "D2 demo chat – rate limit", free plan): more than 5 requests in 10 seconds from one IP on the chat webhook path are blocked for 10 seconds.
+- **Spending cap:** the OpenRouter key is limited to $5 in total. If the cap is reached, AI calls fail and visitors get the fallback message.
+
+The Telegram channel has no quota: the bot can only be reached by its exact name. For a real client, use one OpenRouter key per client, with its own limit.
+
 **Data protection:** demo data is fictional. For a real client, the Sheet and Calendar belong to the client's Google account, the n8n instance is reached over HTTPS behind Cloudflare, and access to the n8n editor is restricted to the administrator (two-factor authentication).
 
 ## B5. Credentials, deployment and error handling
@@ -188,7 +204,7 @@ Seven credentials are needed; none is stored in this document or in the Sheet.
 | Gmail | Alert | Send-as from the agency mailbox |
 | Telegram bot (client channel) | Telegram channel | Bot token from @BotFather |
 | Telegram (manager alerts) | Alert | Bot token; the manager's chat ID goes in Settings |
-| OpenRouter API key | Agent, Guard model | A key with a spending limit |
+| OpenRouter API key | Agent, Guard model | A key with a spending limit (demo: $5 in total); one key per client |
 | Groq API key | Groq Fallback | Free or paid key |
 
 **Deployment checklist for a new agency**
@@ -197,7 +213,7 @@ Seven credentials are needed; none is stored in this document or in the Sheet.
 2. Import the 6 workflows into n8n and select the client's credentials in every Google, Gmail and Telegram node.
 3. Point every Sheets node to the new document, and both Calendar nodes to the new calendar.
 4. Create the client's Telegram bot, then send it a message to activate the webhook.
-5. Copy the Chat Trigger's production URL (or embed the chat widget on the client's website).
+5. Embed the chat widget on the client's website and set the Chat Trigger's Allowed Origins (CORS) to that website's domain. For a public chat, keep the Demo quota node (adjust its limits) and add a Cloudflare rate limiting rule on the chat webhook path.
 6. Put the manager's e-mail and Telegram chat ID in Settings.
 7. Publish all 6 workflows, then run the test scenarios in B6 with fictional names.
 8. Delete the test rows in Leads and the test events in the calendar.
@@ -226,7 +242,7 @@ AI usage costs about $0.003 per client message and about $0.02 per full conversa
 | n8n hosting | One small VPS | Shared with other workflows |
 | Google Workspace, Telegram | Free for this volume |  |
 
-Set a spending limit on the OpenRouter key so a traffic spike can never cost more than planned.
+Set a spending limit on the OpenRouter key so a traffic spike can never cost more than planned. On the public demo, the daily quota of 150 messages caps AI usage at about $0.45 a day, and the key is limited to $5 in total.
 
 ### Test results (10 December 2026)
 
@@ -256,6 +272,10 @@ Set a spending limit on the OpenRouter key so a traffic spike can never cost mor
 
 | Date | Change |
 | --- | --- |
+| 14 Dec 2026 | Chat Trigger: Allowed Origins restricted to https://ahmedznouda.com (CORS) |
+| 11 Dec 2026 | System prompt v2 (6 numbered sections, English as default language) and conversation memory keyed on sessionId (web replies came in French to English messages) |
+| 11 Dec 2026 | Public demo protection: Demo quota (20 per visitor, 150 per day, 500 characters), Cloudflare rate limiting rule (5 requests per 10 s per IP), OpenRouter key capped at $5 |
+| 11 Dec 2026 | Live demo page ahmedznouda.com/demo/orange-grove/ with the official n8n chat widget; Chat Trigger switched to Embedded Chat mode |
 | 11 Dec 2026 | Book viewing: books only after a yes found in the client's latest message (the model had booked straight after name and phone) |
 | 11 Dec 2026 | Book viewing updates the lead to viewing\_booked itself, so the manager alert no longer depends on save\_lead |
 | 11 Dec 2026 | Short reply? node before the guardrail: thanks and "name + phone" messages are no longer blocked; blocked-message reply in English, French or Arabic |
@@ -274,7 +294,7 @@ Set a spending limit on the OpenRouter key so a traffic spike can never cost mor
 ### Maintenance checklist
 
 - [ ] Weekly: scan failed executions in n8n (Executions, filter Error).
-- [ ] Weekly: check OpenRouter usage against the key's limit.
+- [ ] Weekly: check OpenRouter usage against the key's limit, and the Cloudflare events of the rate limiting rule (Security, Analytics).
 - [ ] Monthly: back up the 6 workflows (export) and the Sheet.
 - [ ] After any prompt change: rerun scenarios 2, 12, 15 and 16.
 - [ ] Before a new client goes live: delete test leads and test calendar events.

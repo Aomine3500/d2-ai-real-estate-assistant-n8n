@@ -1,15 +1,15 @@
 # D2 – AI Real Estate Assistant (Orange Grove Realty) — Documentation
 
-Dec 11, 2026 · Ahmed Znouda
+Dec 14, 2026 · Ahmed Znouda
 
-D2 is an AI assistant that answers a real estate agency's prospects 24/7 on Telegram and on a website chat, qualifies them and books property viewings in Google Calendar. It passed 17 of 17 test scenarios on 10 December 2026 and 3 recorded demo scenarios on 11 December 2026 after four final fixes (see Changelog). Demo video: https://youtu.be/C1Cli\_Cvosg
+D2 is an AI assistant that answers a real estate agency's prospects 24/7 on Telegram and on a website chat, qualifies them and books property viewings in Google Calendar. It passed 17 of 17 test scenarios on 10 December 2026 and 3 recorded demo scenarios on 11 December 2026 after four final fixes (see Changelog). Demo video: https://youtu.be/C1Cli\_Cvosg. Live demo (web chat, with usage limits): https://ahmedznouda.com/demo/orange-grove/
 
 ## At a glance
 
 | Item | Value |
 | --- | --- |
 | Demo client | Orange Grove Realty, Austin, Texas (fictional agency, fictional data) |
-| Channels | Telegram bot and a hosted web chat (embeddable on any website) |
+| Channels | Telegram bot and a chat widget embedded in the agency's website (live demo on ahmedznouda.com) |
 | What it does | Answers FAQ, searches listings, proposes free viewing slots, books viewings, saves leads, hands over to a human |
 | What the team gets | One row per prospect in a Google Sheet, viewings in Google Calendar, alerts by e-mail and Telegram |
 | Languages | Replies in the language the client writes in (tested in English, French and Arabic) |

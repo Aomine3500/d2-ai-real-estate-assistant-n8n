@@ -10,6 +10,8 @@ Sheets et alerte le responsable par e-mail et Telegram en moins de 2 minutes.
 
 🎬 **Demo video (1 min 52):** https://youtu.be/C1Cli_Cvosg
 
+💬 **Try it live:** https://ahmedznouda.com/demo/orange-grove/ (website chat, with a message limit)
+
 ![Booking recap: the assistant asks "Shall I book it?" before booking](media/d2-03-webchat-recap.png)
 
 ## The problem
@@ -63,7 +65,7 @@ calls the next agency.
 
 | Workflow | File | Role |
 | --- | --- | --- |
-| D2 – Channel: Web chat | `workflows/D2_channel_web_chat.json` | Hosted chat (embeddable), calls the agent, polite fallback |
+| D2 – Channel: Web chat | `workflows/D2_channel_web_chat.json` | Embedded chat widget with a demo quota, calls the agent, polite fallback |
 | D2 – Channel: Telegram | `workflows/D2_channel_telegram.json` | Telegram bot, typing indicator, text-only replies |
 | D2 – Agent (Orange Grove) | `workflows/D2_agent_orange_grove.json` | Guardrail, AI agent, memory, 5 tools |
 | D2 – Tool: Free slots | `workflows/D2_tool_free_slots.json` | Free 45-minute slots within office hours |
@@ -83,6 +85,9 @@ fallback, Google Sheets, Google Calendar, Gmail, Telegram.
 - **Narrow tools:** read FAQ, read listings, read free slots, book, save a lead. No tool
   can read other prospects, delete data or cancel an event.
 - **Human in the loop** for every change, cancellation and negotiation.
+- **Public chat with capped costs:** browser requests only from ahmedznouda.com (CORS),
+  20 messages per visitor and 150 per day, bursts blocked by a Cloudflare rate limit,
+  OpenRouter key with a hard spending limit.
 - **No secrets in this repository:** workflows are exported, then cleaned with
   `scripts/nettoyer_export.py` (credential IDs, Google IDs, webhook IDs and instance ID
   removed and checked).
@@ -91,7 +96,8 @@ fallback, Google Sheets, Google Calendar, Gmail, Telegram.
 
 About **$0.02 of AI usage per full conversation** (estimate based on OpenRouter prices on
 10 December 2026), plus a small VPS shared with other workflows. A spending limit on the
-OpenRouter key caps any traffic spike.
+OpenRouter key caps any traffic spike. The public demo adds a quota (20 messages per
+visitor, 150 per day), a Cloudflare rate limit and a CORS restriction to ahmedznouda.com.
 
 ## Install
 

@@ -5,7 +5,9 @@
       "parameters": {
         "public": true,
         "mode": "webhook",
-        "options": {}
+        "options": {
+          "allowedOrigins": "https://ahmedznouda.com"
+        }
       },
       "type": "@n8n/n8n-nodes-langchain.chatTrigger",
       "typeVersion": 1.5,
